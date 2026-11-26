@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="terra-ascend/css/hub-card.css">
   <style>
     :root {
       --primary: #00f0ff;
@@ -499,6 +500,87 @@
       color: #ffc1dc;
     }
 
+    /* Snake Card */
+    .snake-card {
+      border-color: rgba(0, 240, 255, 0.38);
+      box-shadow: 0 10px 35px rgba(0, 0, 0, 0.6), 0 0 25px rgba(0, 240, 255, 0.16);
+    }
+
+    .snake-card:hover {
+      border-color: #00f0ff;
+      box-shadow: 0 15px 45px rgba(0, 0, 0, 0.75), 0 0 48px rgba(0, 240, 255, 0.4), 0 0 34px rgba(255, 0, 119, 0.16);
+    }
+
+    .snake-banner {
+      background:
+        radial-gradient(circle at 40% 45%, rgba(0, 240, 255, 0.14) 0%, rgba(20, 8, 44, 0.55) 40%, #05040d 100%);
+      border-bottom-color: rgba(0, 240, 255, 0.24);
+    }
+
+    .snake-card .card-badge {
+      right: 14px;
+      background: linear-gradient(135deg, #ff007f, #7000ff);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(255, 0, 127, 0.5);
+    }
+
+    .snake-card .card-badge.tag-arcade {
+      right: auto;
+      left: 14px;
+      background: rgba(5, 17, 28, 0.86);
+      border: 1px solid rgba(0, 240, 255, 0.5);
+      color: #9ff9ff;
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.22);
+    }
+
+    .snake-art {
+      width: 100%;
+      height: 100%;
+      display: block;
+      transition: transform 0.4s ease;
+    }
+
+    .snake-card:hover .snake-art {
+      transform: scale(1.035);
+    }
+
+    .snake-card .game-title {
+      color: #e4fdff;
+      text-shadow: 0 0 12px rgba(0, 240, 255, 0.75);
+    }
+
+    .snake-card .card-btn {
+      background: linear-gradient(135deg, #00f0ff, #0077ff);
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.42);
+    }
+
+    .snake-card:hover .card-btn {
+      background: linear-gradient(135deg, #7ffaff, #00c8ff 48%, #b26bff);
+      box-shadow: 0 0 32px rgba(0, 240, 255, 0.78), 0 0 20px rgba(255, 0, 127, 0.2);
+    }
+
+    .snake-card .feature-tag {
+      background: rgba(0, 240, 255, 0.07);
+      border-color: rgba(0, 240, 255, 0.24);
+      color: #d4faff;
+    }
+
+    .snake-card .tag-pink {
+      border-color: rgba(255, 0, 127, 0.3);
+      color: #ffc1dc;
+    }
+
+    .sn-hub-food {
+      animation: sn-hub-pulse 2s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    @keyframes sn-hub-pulse {
+      0%, 100% { opacity: 0.85; transform: scale(0.92); }
+      50% { opacity: 1; transform: scale(1.12); }
+    }
+
     /* Placeholder Card for upcoming games */
     .game-card.placeholder {
       border: 1.5px dashed rgba(255, 255, 255, 0.2);
@@ -843,7 +925,114 @@
         </div>
       </a>
 
-      <!-- 4. Placeholder Card for Future Games -->
+      <!-- 4. Snake Card -->
+      <a href="snake/index.html" class="game-card snake-card">
+        <div class="card-banner snake-banner">
+          <div class="card-badge tag-arcade">ARCADE</div>
+          <div class="card-badge">NEU</div>
+          <div class="banner-graphic">
+            <svg class="snake-art" viewBox="0 0 380 220" role="img" aria-label="Neon-Schlange auf leuchtendem Raster, die einen Energie-Orb verfolgt">
+              <defs>
+                <pattern id="snHubGrid" width="38" height="38" patternUnits="userSpaceOnUse">
+                  <path d="M38 0H0V38" fill="none" stroke="#00f0ff" stroke-opacity="0.1" stroke-width="1"/>
+                </pattern>
+                <radialGradient id="snHubFood" cx="50%" cy="50%" r="50%">
+                  <stop offset="0" stop-color="#ffffff"/>
+                  <stop offset="0.4" stop-color="#ff4fa8"/>
+                  <stop offset="1" stop-color="#ff007f"/>
+                </radialGradient>
+                <filter id="snHubGlow" x="-80%" y="-80%" width="260%" height="260%">
+                  <feGaussianBlur stdDeviation="4" result="blur"/>
+                  <feMerge>
+                    <feMergeNode in="blur"/>
+                    <feMergeNode in="SourceGraphic"/>
+                  </feMerge>
+                </filter>
+              </defs>
+
+              <rect width="380" height="220" fill="#05040d"/>
+              <rect width="380" height="220" fill="url(#snHubGrid)"/>
+              <circle cx="160" cy="105" r="85" fill="#00f0ff" opacity="0.04"/>
+
+              <!-- Snake body -->
+              <g filter="url(#snHubGlow)">
+                <polyline points="40,170 100,170 100,110 220,110 220,150 320,150"
+                  fill="none" stroke="rgba(0,240,255,0.35)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline points="40,170 100,170 100,110 220,110 220,150 320,150"
+                  fill="none" stroke="#00f0ff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline points="40,170 100,170 100,110 220,110 220,150 320,150"
+                  fill="none" stroke="#bffdff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 10"/>
+              </g>
+
+              <!-- Head -->
+              <g filter="url(#snHubGlow)" transform="translate(320 150)">
+                <circle r="9" fill="#e0fdff"/>
+                <circle cx="3" cy="-2" r="1.8" fill="#05040d"/>
+              </g>
+
+              <!-- Food orb -->
+              <circle class="sn-hub-food" cx="320" cy="110" r="10" fill="url(#snHubFood)" filter="url(#snHubGlow)"/>
+              <circle cx="320" cy="110" r="16" fill="none" stroke="#ff007f" stroke-opacity="0.3" stroke-dasharray="3 5"/>
+
+              <!-- Score digits -->
+              <text x="24" y="46" font-family="Orbitron, sans-serif" font-size="20" font-weight="900" fill="#00f0ff" opacity="0.5" letter-spacing="4">SCORE 040</text>
+
+              <!-- Scanlines -->
+              <rect x="0" y="196" width="380" height="1" fill="#00f0ff" opacity="0.16"/>
+              <rect x="0" y="204" width="380" height="1" fill="#ff007f" opacity="0.1"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="card-content">
+          <div>
+            <div class="game-title">
+              <span>⌗</span> NEON SNAKE
+            </div>
+            <p class="game-desc" style="margin-top: 8px;">
+              Der Klassiker im 80er-Neon-Look: Sammle Energie-Orbs, wachse schneller als
+              deine Reflexe und steigere die Geschwindigkeit mit jedem Treffer.
+            </p>
+          </div>
+
+          <div class="feature-tags">
+            <span class="feature-tag">⚡ Speed-Ramp</span>
+            <span class="feature-tag tag-pink">⬤ Endless</span>
+            <span class="feature-tag">📱 Touch D-Pad</span>
+            <span class="feature-tag">💾 Highscore</span>
+          </div>
+
+          <div class="card-btn">
+            <span>SCHLANGE ZÄHMEN</span>
+            <span>➔</span>
+          </div>
+        </div>
+      </a>
+
+      <a href="terra-ascend/index.html" class="game-card terra-card">
+        <div class="card-banner terra-banner">
+          <canvas class="terra-banner-art" width="704" height="396" role="img" aria-label="Eine bewaldete Berglandschaft mit beleuchteter Hütte und einer glühenden Kristallhöhle"></canvas>
+          <div class="card-badge terra-category">2D SANDBOX RPG</div>
+          <div class="card-badge terra-new">NEW ADVENTURE</div>
+        </div>
+        <div class="card-content">
+          <div>
+            <div class="game-title"><span aria-hidden="true">◇</span> TERRA ASCEND</div>
+            <p class="game-desc terra-description">Erkunde eine Welt aus uralten Wäldern, schwebenden Inseln und leuchtenden Kristallhöhlen. Baue dir ein Zuhause, schmiede neue Ausrüstung und stelle dich den Hütern der Tiefe.</p>
+          </div>
+          <div class="feature-tags">
+            <span class="feature-tag">Prozedurale Welten</span>
+            <span class="feature-tag">Bergbau &amp; Bauen</span>
+            <span class="feature-tag">Crafting</span>
+            <span class="feature-tag">3 Bosse</span>
+            <span class="feature-tag">Save &amp; Resume</span>
+            <span class="feature-tag">Dynamisches Licht</span>
+          </div>
+          <div class="card-btn"><span>ABENTEUER STARTEN</span><span aria-hidden="true">➔</span></div>
+        </div>
+      </a>
+
+      <!-- 6. Placeholder Card for Future Games -->
       <div class="game-card placeholder">
         <div class="card-banner" style="background: radial-gradient(circle, #0e0a24 0%, #04020a 100%);">
           <div style="font-family:'Orbitron'; font-size: 38px; color: rgba(255,255,255,0.15);">
@@ -878,6 +1067,7 @@
   <footer>
     MY GAME HUB • HTML5 ARCADE COLLECTION • LOCAL & OFFLINE PLAYABLE
   </footer>
+  <script type="module" src="terra-ascend/src/hub-card.js"></script>
 
   <script>
     // Subtle interactive starfield canvas in the background

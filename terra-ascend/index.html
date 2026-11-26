@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15252a">
+  <meta name="description" content="A pixel-art sandbox adventure through living forests, lost wayhouses and luminous caverns.">
+  <title>Terra Ascend — Sandbox Adventure</title>
+  <link rel="stylesheet" href="./css/main.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <section id="title-screen" aria-label="Main menu">
+    <canvas id="cover" width="704" height="396" aria-hidden="true"></canvas>
+    <div class="cover-shade"></div>
+    <header class="masthead">
+      <div class="wordmark"><span class="mark" aria-hidden="true"></span> TERRA ASCEND</div>
+      <a class="hub-link" href="../index.html">Return to Game Hub</a>
+    </header>
+    <main class="cover-content">
+      <p class="eyebrow"><span></span> A SANDBOX ADVENTURE</p>
+      <h1>Terra<br><em>Ascend</em></h1>
+      <p class="intro">Start in the cedar woods. Build a wayhouse of your own, then follow the ore into caverns that glow after dark.</p>
+      <nav class="title-actions" aria-label="Adventure">
+        <button class="primary" data-open="new">New adventure</button>
+        <button class="secondary" data-open="worlds">Load world</button>
+      </nav>
+      <p class="menu-status" id="menu-status" role="status"></p>
+    </main>
+    <aside class="vista-caption" aria-label="Illustration location"><span>✦</span><div><small>CEDAR REACH</small><strong>Wayfarer’s Rest</strong></div></aside>
+    <footer class="menu-footer">
+      <div class="menu-tabs" aria-label="Game options">
+        <button data-open="characters">Characters</button>
+        <button data-open="settings">Settings</button>
+        <button data-open="controls">Controls</button>
+        <button data-open="achievements">Achievements</button>
+        <button data-open="credits">Credits</button>
+      </div>
+      <span class="build">Desktop · v0.1</span>
+    </footer>
+  </section>
+  <section id="play-screen" aria-label="Terra Ascend gameplay" hidden>
+    <canvas id="game" aria-label="Adventure world"></canvas>
+    <div id="hud">
+      <div class="hud-left">
+        <div class="region-label" id="region">Cedar Reach</div>
+        <div class="day-label" id="clock"></div>
+        <div class="vitals">
+          <div class="vital health"><span>VITALITY</span><b id="health-number">100 / 100</b><i id="health-fill"></i></div>
+          <div class="vital mana"><span>MANA</span><b id="mana-number">50 / 50</b><i id="mana-fill"></i></div>
+        </div>
+        <pre id="diagnostics" hidden></pre>
+      </div>
+      <div class="hud-right">
+        <button id="minimap-button" class="minimap-button" aria-label="Open world map"><canvas id="minimap" width="160" height="90"></canvas><span>WORLD MAP <kbd id="map-key">M</kbd></span></button>
+        <div class="hud-actions">
+          <button data-open="journal">Journal <kbd id="journal-key">J</kbd></button>
+          <button data-open="pause">Pause <kbd>Esc</kbd></button>
+        </div>
+      </div>
+      <div id="boss-hud" hidden><span id="boss-name"></span><small id="boss-move"></small><div><i id="boss-fill"></i></div></div>
+      <div id="notices" role="status" aria-live="polite"></div>
+      <div class="hud-bottom">
+        <div id="context" hidden></div>
+        <div class="hotbar-caption" id="selected-name">Trail Pick</div>
+        <div id="hotbar" class="slots" aria-label="Hotbar"></div>
+        <div class="hud-shortcuts" id="hud-shortcuts"></div>
+      </div>
+    </div>
+  </section>
+  <dialog id="overlay" aria-labelledby="panel-title">
+    <div class="panel-header">
+      <div><p class="eyebrow" id="panel-category"></p><h2 id="panel-title"></h2></div>
+      <button type="button" class="close" id="close-panel" aria-label="Close panel">×</button>
+    </div>
+    <div id="panel-body"></div>
+    <p id="panel-status" role="status" hidden></p>
+  </dialog>
+</body>
+</html>
