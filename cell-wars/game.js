@@ -1,8 +1,8 @@
 /* ==========================================================================
    CELL WARS — Deluxe Browser Edition
-   A local single-player arena game against AI bots.
+   A local and multiplayer arena game against players and AI bots.
 
-   Architecture overview (prepared for a future real multiplayer mode):
+   Architecture overview:
    - ProfileStore  : local persistence (credits, skins, settings, records)
    - AudioEngine   : synthetic Web Audio SFX + ambient music, no assets
    - Cell / Team   : pure-ish simulation entities
@@ -14,10 +14,10 @@
    - InputController : mouse/keyboard/touch to intent
    - UIController  : screens, HUD and DOM wiring
 
-   There is deliberately NO network code in this file.
+   Transport and snapshot interpolation live in multiplayer.js.
    ========================================================================== */
 
-(() => {
+const cellWars = (() => {
   'use strict';
 
   // -------------------------------------------------------------------------
@@ -129,6 +129,7 @@
   ];
 
   const skinById = (id) => SKINS.find((skin) => skin.id === id) || SKINS[0];
+  const MATCH_SKINS = ['proto', 'nova', 'toxic', 'solar', 'cryo', 'void', 'ember', 'aurora'];
 
   const BOT_SKIN_POOL = SKINS.filter((skin) => skin.id !== 'prism');
 
@@ -330,10 +331,10 @@
       }
 
       const settings = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
-      profile.settings.sfx = clamp(Number(settings.sfx), 0, 1);
-      if (!Number.isFinite(profile.settings.sfx)) profile.settings.sfx = defaults.settings.sfx;
-      profile.settings.music = clamp(Number(settings.music), 0, 1);
-      if (!Number.isFinite(profile.settings.music)) profile.settings.music = defaults.settings.music;
+      const sfx = Number(settings.sfx);
+      const music = Number(settings.music);
+      if (settings.sfx != null && Number.isFinite(sfx)) profile.settings.sfx = clamp(sfx, 0, 1);
+      if (settings.music != null && Number.isFinite(music)) profile.settings.music = clamp(music, 0, 1);
       profile.settings.particles = settings.particles !== false;
       profile.settings.hints = settings.hints !== false;
       profile.settings.quality = QUALITY[settings.quality] ? settings.quality : 'high';
@@ -388,10 +389,11 @@
         this.musicGain.gain.value = this.settings.music * 0.16;
         this.musicFilter.connect(this.musicGain);
         this.musicGain.connect(this.ctx.destination);
-        this.startMusic();
       }
       if (this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
+        this.ctx.resume().then(() => this.startMusic()).catch(() => {});
+      } else {
+        this.startMusic();
       }
     }
 
@@ -406,9 +408,14 @@
     }
 
     startMusic() {
-      if (!this.ctx || this.musicTimer) return;
+      if (this.ctx?.state !== 'running' || document.hidden || this.musicTimer) return;
       this.playChord();
       this.musicTimer = window.setInterval(() => this.playChord(), 10000);
+    }
+
+    stopMusic() {
+      window.clearInterval(this.musicTimer);
+      this.musicTimer = null;
     }
 
     playChord() {
@@ -1189,12 +1196,14 @@
     }
 
     get configDifficulty() {
-      return (this.config && DIFFICULTIES[this.config.difficulty]) || DIFFICULTIES.normal;
+      return this.matchDifficulty || (this.config && DIFFICULTIES[this.config.difficulty]) || DIFFICULTIES.normal;
     }
 
     reset() {
       this.teams = [];
       this.player = null;
+      this.matchDifficulty = null;
+      this.networked = false;
       this.foods = [];
       this.ejected = [];
       this.viruses = [];
@@ -1218,6 +1227,9 @@
       this.hudDirty = true;
       this.accumulator = 0;
       this.foodTarget = this.quality.food;
+      this.foodGridDirty = true;
+      this.nutrientsAt = 45;
+      this.arenaEvent = null;
       this.particles.clear();
       this.particles.setCap(this.quality.particles);
       this.particles.enabled = this.profile.settings.particles !== false;
@@ -1235,15 +1247,19 @@
       this.state = 'playing';
       this.foodTarget = this.quality.food;
 
-      // Player team
-      const spawn = this.pickSpawnPoint(0, 0);
-      this.player = createTeam(this.config.name, true, skinById(skinId), {
-        spawnShield: PLAYER_SPAWN_SHIELD,
-        speedMult: 1
-      });
-      const playerCell = new Cell(this.player, spawn.x, spawn.y, START_MASS);
-      this.player.cells.push(playerCell);
-      this.teams.push(this.player);
+      this.networked = Array.isArray(config.players);
+      if (this.networked) this.matchDifficulty = { ...difficulty, botCount: config.botCount };
+      const pilots = this.networked ? config.players : [{ name: this.config.name, skinId }];
+      for (const [index, pilot] of pilots.entries()) {
+        const spawn = this.pickSpawnPoint(0, this.networked ? 440 : 0);
+        const team = createTeam(pilot.name, true, skinById(this.networked ? MATCH_SKINS[index] : pilot.skinId), {
+          spawnShield: PLAYER_SPAWN_SHIELD, pilotId: pilot.id, bestMass: START_MASS,
+          moveInput: null, ejectLock: 0, splitLock: 0
+        });
+        team.cells.push(new Cell(team, spawn.x, spawn.y, START_MASS));
+        this.teams.push(team);
+      }
+      this.player = this.teams[0];
 
       // Food
       for (let i = 0; i < this.foodTarget; i += 1) {
@@ -1251,8 +1267,8 @@
       }
 
       // Bots
-      for (let i = 0; i < difficulty.botCount; i += 1) {
-        this.spawnBot(difficulty, true);
+      for (let i = 0; i < this.configDifficulty.botCount; i += 1) {
+        this.spawnBot(this.configDifficulty, true);
       }
 
       // Viruses are fixed map hazards, placed after teams so they never spawn
@@ -1262,6 +1278,7 @@
       }
 
       this.foodGrid.rebuild(this.foods);
+      this.foodGridDirty = false;
       this.camera.setViewport(this.camera.canvasW, this.camera.canvasH);
       this.camera.update(0, this, true);
       this.callbacks.onGameStart?.();
@@ -1344,6 +1361,28 @@
       food.phase = rand(0, TAU);
       food.active = true;
       food.respawnAt = 0;
+      this.foodGridDirty = true;
+    }
+
+    updateNutrients() {
+      if (this.time >= this.nutrientsAt) {
+        const zone = pick(this.safeZones);
+        const bearing = rand(0, TAU);
+        const x = zone.x + Math.cos(bearing) * (zone.radius + 235);
+        const y = zone.y + Math.sin(bearing) * (zone.radius + 235);
+        for (let i = 0; i < 8; i += 1) {
+          const angle = i / 8 * TAU;
+          this.foods[this.foods.length - 1 - i] = this.createFood(
+            x + Math.cos(angle) * 85, y + Math.sin(angle) * 85, 'large');
+        }
+        this.foodGridDirty = true;
+        this.nutrientsAt += 45;
+        this.arenaEvent = { x, y, until: this.time + 9 };
+        this.addRing(x, y, '#3cf5c6', 160, 1.2);
+        this.callbacks.onEvent?.('nutrient-surge');
+      } else if (this.arenaEvent && this.time >= this.arenaEvent.until) {
+        this.arenaEvent = null;
+      }
     }
 
     findNearestFood(cell, maxRange) {
@@ -1588,8 +1627,20 @@
     }
 
     playerRank() {
-      const row = this.rankings().find((entry) => entry.isPlayer);
-      return row ? row.rank : 0;
+      if (!this.player?.alive) return 0;
+      const mass = this.playerMass();
+      if (mass <= 0) return 0;
+      let rank = 1;
+      let beforePlayer = true;
+      for (const team of this.teams) {
+        if (team === this.player) {
+          beforePlayer = false;
+        } else if (team.alive) {
+          const otherMass = this.teamMass(team);
+          if (otherMass > mass || (beforePlayer && otherMass === mass)) rank += 1;
+        }
+      }
+      return rank;
     }
 
     update(dt) {
@@ -1614,14 +1665,12 @@
         if (this.deathTimer <= 0) this.finishRun();
         return;
       }
-      if (this.state !== 'playing' || !this.player) return;
+      if (this.state !== 'playing' || (!this.networked && !this.player)) return;
 
       this.time += dt;
       this.splitLock = Math.max(0, this.splitLock - dt);
       this.ejectLock = Math.max(0, this.ejectLock - dt);
-      if (this.player.spawnShield > 0) {
-        this.player.spawnShield = Math.max(0, this.player.spawnShield - dt);
-      }
+      this.updateNutrients();
 
       for (const food of this.foods) {
         if (!food.active && this.time >= food.respawnAt) this.respawnFood(food);
@@ -1632,7 +1681,7 @@
       this.updateEjected(dt);
 
       // Pointer intent is recomputed once per fixed step.
-      const pointerInput = this.getPointerIntent();
+      const pointerInput = this.networked ? null : this.getPointerIntent();
 
       for (const team of this.teams) {
         if (!team.cells.length || !team.alive) continue;
@@ -1642,10 +1691,15 @@
           if (cell.mergeTimer > 0) cell.mergeTimer = Math.max(0, cell.mergeTimer - dt);
         }
         if (team.isPlayer) {
+          team.spawnShield = Math.max(0, team.spawnShield - dt);
+          if (this.networked) {
+            team.ejectLock = Math.max(0, team.ejectLock - dt);
+            team.splitLock = Math.max(0, team.splitLock - dt);
+          }
           for (const cell of team.cells) {
             if (cell.dead) continue;
-            let dir = pointerInput.keyboard;
-            if (!dir) {
+            let dir = this.networked ? team.moveInput : pointerInput.keyboard;
+            if (!this.networked && !dir) {
               const dx = pointerInput.world.x - cell.x;
               const dy = pointerInput.world.y - cell.y;
               const length = Math.hypot(dx, dy);
@@ -1691,7 +1745,10 @@
       this.updateTeamCellInteractions(dt);
 
       // Food collisions
-      this.foodGrid.rebuild(this.foods);
+      if (this.foodGridDirty) {
+        this.foodGrid.rebuild(this.foods);
+        this.foodGridDirty = false;
+      }
       const cells = this.activeCells();
       for (const cell of cells) {
         if (cell.dead) continue;
@@ -1706,8 +1763,12 @@
 
       // Capture values before eating resolves, so a last-second death still
       // reports the mass/rank the player had at that moment.
-      this.preDeathMass = this.playerMass();
-      this.preDeathRank = this.playerRank();
+      if (this.networked) {
+        for (const team of this.teams) if (team.isPlayer) team.bestMass = Math.max(team.bestMass, this.teamMass(team));
+      } else {
+        this.preDeathMass = this.playerMass();
+        this.preDeathRank = this.playerRank();
+      }
 
       this.handleCellCollisions();
       this.handleVirusCollisions();
@@ -1715,24 +1776,21 @@
       this.cleanupDeadCells();
       this.syncRadii();
 
-      if (this.state === 'playing') {
+      if (!this.networked && this.state === 'playing') {
         const currentMass = this.playerMass();
         this.maxMass = Math.max(this.maxMass, currentMass);
         if (this.player.cells.length === 0) {
           const lastCell = this.player.lastCellPosition;
           this.startDeath(lastCell ? lastCell.x : this.camera.x, lastCell ? lastCell.y : this.camera.y);
-        } else {
-          const rank = this.playerRank();
-          if (rank === 1 && !this.rankOneShown) {
-            this.rankOneShown = true;
-            this.callbacks.onEvent?.('rank-one');
-          }
+        } else if (!this.rankOneShown && this.playerRank() === 1) {
+          this.rankOneShown = true;
+          this.callbacks.onEvent?.('rank-one');
         }
       }
 
       this.particles.update(dt);
       this.updateEffects(dt);
-      this.camera.update(dt, this);
+      if (!this.networked) this.camera.update(dt, this);
     }
 
     getPointerIntent() {
@@ -1818,17 +1876,17 @@
           const a = cells[i];
           if (a.dead) continue;
           for (let j = i + 1; j < cells.length; j += 1) {
+            if (a.dead) break;
             const b = cells[j];
             if (b.dead) continue;
             const d = dist(a.x, a.y, b.x, b.y);
-            if (d <= 0.001) continue;
+            const nx = d > 0.001 ? (b.x - a.x) / d : 1;
+            const ny = d > 0.001 ? (b.y - a.y) / d : 0;
 
             if (a.mergeTimer <= 0 && b.mergeTimer <= 0 && d < (a.radius + b.radius) * 0.58) {
               const big = a.mass >= b.mass ? a : b;
               const small = big === a ? b : a;
               const total = big.mass + small.mass;
-              const nx = (small.x - big.x) / d;
-              const ny = (small.y - big.y) / d;
               big.x = (big.x * big.mass + small.x * small.mass) / total;
               big.y = (big.y * big.mass + small.y * small.mass) / total;
               big.mass = Math.min(MAX_CELL_MASS, total);
@@ -1836,8 +1894,8 @@
               big.flash = Math.max(big.flash, 0.35);
               big.mergeGlow = 1;
               big.squash = Math.max(big.squash, 0.7);
-              big.bumpX = nx;
-              big.bumpY = ny;
+              big.bumpX = big === a ? nx : -nx;
+              big.bumpY = big === a ? ny : -ny;
               small.dead = true;
               if (this.particles.enabled) {
                 this.particles.burst(small.x, small.y, [big.team.colors.a, big.team.colors.glow], 8, {
@@ -1855,8 +1913,6 @@
             const minDistance = (a.radius + b.radius) * 0.88;
             if (d < minDistance) {
               const overlap = minDistance - d;
-              const nx = (b.x - a.x) / d;
-              const ny = (b.y - a.y) / d;
               const total = Math.max(1, a.mass + b.mass);
               const push = overlap * Math.min(1, dt * 7) * 0.5;
               a.x -= nx * push * (b.mass / total);
@@ -1920,6 +1976,7 @@
         const a = cells[i];
         if (a.dead) continue;
         for (let j = i + 1; j < cells.length; j += 1) {
+          if (a.dead) break;
           const b = cells[j];
           if (b.dead || a.team === b.team) continue;
           const dx = b.x - a.x;
@@ -2225,9 +2282,9 @@
       }
     }
 
-    ejectMass() {
-      if (this.state !== 'playing' || !this.player || this.ejectLock > 0) return false;
-      const cells = this.player.cells.filter((cell) => !cell.dead && cell.mass > EJECT_MIN_CELL_MASS);
+    ejectMass(team = this.player) {
+      if (this.state !== 'playing' || !team || (this.networked ? team.ejectLock : this.ejectLock) > 0) return false;
+      const cells = team.cells.filter((cell) => !cell.dead && cell.mass > EJECT_MIN_CELL_MASS);
       if (!cells.length) return false;
       let didEject = false;
       for (const cell of cells) {
@@ -2265,11 +2322,12 @@
         didEject = true;
       }
       if (didEject) {
-        this.ejectLock = EJECT_COOLDOWN;
+        if (this.networked) team.ejectLock = EJECT_COOLDOWN;
+        else this.ejectLock = EJECT_COOLDOWN;
         this.audio.eject();
         if (this.particles.enabled) {
           const largest = cells.reduce((a, b) => (a.mass > b.mass ? a : b));
-          this.particles.burst(largest.x, largest.y, [this.player.colors.a, '#ffffff'], 5, {
+          this.particles.burst(largest.x, largest.y, [team.colors.a, '#ffffff'], 5, {
             speedMin: 20,
             speedMax: 90,
             sizeMin: 0.8,
@@ -2285,14 +2343,18 @@
 
     cleanupDeadCells() {
       const playerCellsBefore = this.player ? this.player.cells.length : 0;
+      let activeTeams = 0;
       for (const team of this.teams) {
-        if (!team.cells.length) continue;
-        team.cells = team.cells.filter((cell) => !cell.dead);
-        if (!team.isPlayer && team.cells.length === 0 && team.alive) {
+        if (team.cells.some((cell) => cell.dead)) team.cells = team.cells.filter((cell) => !cell.dead);
+        if (this.networked && team.isPlayer && !team.cells.length) team.alive = false;
+        if (!team.isPlayer && team.cells.length === 0) {
+          if (team.alive) this.queueBotRespawn();
           team.alive = false;
-          this.queueBotRespawn();
+        } else {
+          this.teams[activeTeams++] = team;
         }
       }
+      this.teams.length = activeTeams;
       if (this.player && this.player.cells.length === 0) {
         this.player.alive = false;
       } else if (this.player && playerCellsBefore > this.player.cells.length && this.player.cells.length > 0) {
@@ -2371,7 +2433,8 @@
 
       if (didSplit) {
         if (team.isPlayer) {
-          this.splitLock = SPLIT_COOLDOWN;
+          if (this.networked) team.splitLock = SPLIT_COOLDOWN;
+          else this.splitLock = SPLIT_COOLDOWN;
           this.audio.split();
           this.addShake(2.2);
         } else {
@@ -2381,10 +2444,9 @@
       return didSplit;
     }
 
-    splitPlayer() {
-      if (this.state !== 'playing' || !this.player) return false;
-      if (this.splitLock > 0) return false;
-      return this.splitTeam(this.player);
+    splitPlayer(team = this.player) {
+      if (this.state !== 'playing' || !team || (this.networked ? team.splitLock : this.splitLock) > 0) return false;
+      return this.splitTeam(team, this.networked ? team.moveInput : null);
     }
 
     addShake(amount) {
@@ -2484,6 +2546,7 @@
       if (this.state === 'playing' || this.state === 'paused') {
         while (this.foods.length < this.foodTarget) {
           this.foods.push(this.createFood(rand(40, ARENA_SIZE - 40), rand(40, ARENA_SIZE - 40)));
+          this.foodGridDirty = true;
         }
       }
     }
@@ -3202,6 +3265,14 @@
         ctx.arc(pad + virus.x * scale, pad + virus.y * scale, 2.2, 0, TAU);
         ctx.fill();
       }
+      if (game.arenaEvent) {
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#ffd75e';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(pad + game.arenaEvent.x * scale, pad + game.arenaEvent.y * scale, 4, 0, TAU);
+        ctx.stroke();
+      }
       ctx.globalAlpha = 1;
 
       const playerCells = game.player.cells;
@@ -3380,15 +3451,16 @@
   // -------------------------------------------------------------------------
 
   class InputController {
-    constructor(canvas, game) {
+    constructor(canvas, controls) {
       this.canvas = canvas;
-      this.game = game;
+      this.controls = controls;
       this.pointer = {
         x: Math.max(1, canvas.clientWidth) / 2,
         y: Math.max(1, canvas.clientHeight) / 2
       };
       this.keys = new Set();
-      this.touchSteering = false;
+      this.steeringPointer = null;
+      this.pointerActive = false;
       this.bind();
     }
 
@@ -3398,34 +3470,36 @@
       }, { passive: true });
 
       this.canvas.addEventListener('pointermove', (event) => {
-        if (event.pointerType === 'touch' && this.touchSteering) this.updatePointer(event);
+        if (event.pointerType === 'touch' && event.pointerId === this.steeringPointer) this.updatePointer(event);
       }, { passive: true });
 
       this.canvas.addEventListener('pointerdown', (event) => {
         if (event.pointerType === 'mouse') {
-          if (event.button === 0) this.game.splitPlayer();
-        } else {
-          this.touchSteering = true;
+          if (event.button === 0) this.controls.split();
+        } else if (this.steeringPointer === null) {
+          this.steeringPointer = event.pointerId;
           this.updatePointer(event);
         }
       });
 
-      window.addEventListener('pointerup', (event) => {
-        if (event.pointerType !== 'mouse') this.touchSteering = false;
-      }, { passive: true });
-
-      window.addEventListener('pointercancel', () => {
-        this.touchSteering = false;
-      }, { passive: true });
+      const releaseSteering = (event) => {
+        if (event.pointerId === this.steeringPointer) {
+          this.steeringPointer = null;
+          this.pointerActive = false;
+        }
+      };
+      window.addEventListener('pointerup', releaseSteering, { passive: true });
+      window.addEventListener('pointercancel', releaseSteering, { passive: true });
 
       window.addEventListener('keydown', (event) => this.handleKeyDown(event));
       window.addEventListener('keyup', (event) => this.handleKeyUp(event));
-      window.addEventListener('blur', () => this.keys.clear());
+      window.addEventListener('blur', () => this.reset());
       this.canvas.addEventListener('contextmenu', (event) => event.preventDefault());
     }
 
     updatePointer(event) {
       const rect = this.canvas.getBoundingClientRect();
+      this.pointerActive = true;
       this.pointer.x = clamp(event.clientX - rect.left, 0, rect.width);
       this.pointer.y = clamp(event.clientY - rect.top, 0, rect.height);
     }
@@ -3443,20 +3517,20 @@
       const movementKeys = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
       if (movementKeys.includes(key)) {
         this.keys.add(key);
-        if (this.game.state === 'playing') event.preventDefault();
+        if (this.controls.isPlaying()) event.preventDefault();
         return;
       }
       if (key === 'w') {
-        if (this.game.state === 'playing') {
+        if (this.controls.isPlaying()) {
           event.preventDefault();
-          this.game.ejectMass();
+          this.controls.eject();
         }
         return;
       }
       if (event.code === 'Space' || event.key === ' ') {
-        if (this.game.state === 'playing') {
+        if (this.controls.isPlaying()) {
           event.preventDefault();
-          if (!event.repeat) this.game.splitPlayer();
+          if (!event.repeat) this.controls.split();
         }
       }
     }
@@ -3479,7 +3553,8 @@
 
     reset() {
       this.keys.clear();
-      this.touchSteering = false;
+      this.steeringPointer = null;
+      this.pointerActive = false;
     }
   }
 
@@ -3938,15 +4013,8 @@
       this.btnAgain.addEventListener('click', () => this.restartBattle());
       this.btnGameoverMenu.addEventListener('click', () => this.quitToMenu());
 
-      this.touchSplit.addEventListener('click', () => {
-        this.game.splitPlayer();
-      });
-
-      if (this.touchEject) {
-        this.touchEject.addEventListener('click', () => {
-          this.game.ejectMass();
-        });
-      }
+      this.touchSplit.addEventListener('click', this.input.controls.split);
+      this.touchEject?.addEventListener('click', this.input.controls.eject);
 
       this.difficultyGrid.addEventListener('click', (event) => {
         const card = event.target.closest('.cw-diff-card');
@@ -4165,11 +4233,11 @@
       }
     }
 
-    updateLeaderboard() {
-      if (!this.game.player) return;
+    updateLeaderboard(game = this.game) {
+      if (!game.player) return;
       const width = window.innerWidth;
       const limit = width <= 480 ? 5 : width <= 720 ? 6 : 8;
-      const standings = this.game.rankings();
+      const standings = game.rankings();
       const playerRow = standings.find((row) => row.isPlayer);
       let rows = standings.slice(0, limit);
       let extraPlayer = false;
@@ -4198,8 +4266,7 @@
       }
     }
 
-    updateHud(force = false) {
-      const game = this.game;
+    updateHud(force = false, game = this.game) {
       if (!game.player) return;
       const isOver = game.state === 'dying' || game.state === 'gameover';
       const mass = isOver ? game.deathMass : game.playerMass();
@@ -4232,6 +4299,8 @@
         this.showToast(`ZELLE VERLOREN · ${data.remaining} ÜBRIG`, 'warn');
       } else if (type === 'virus-pop') {
         this.showToast('VIRUS GEPLATZT · ZELLEN AUFGETEILT', 'warn');
+      } else if (type === 'nutrient-surge') {
+        this.showToast('NÄHRSTOFFSCHUB · AKTIVE ZONE AUF DER KARTE', 'good');
       }
     }
 
@@ -4301,6 +4370,7 @@
     const audio = new AudioEngine(store.profile);
     let ui = null;
     let input = null;
+    let network = null;
 
     const game = new Game(store, audio, {
       onGameStart: () => {},
@@ -4316,8 +4386,23 @@
     const renderer = new Renderer(canvas, minimapCanvas);
     renderer.attach(game);
     const menuScene = new MenuScene(menuCanvas);
-    input = new InputController(canvas, game);
+    input = new InputController(canvas, {
+      isPlaying: () => network?.active || game.state === 'playing',
+      split: () => network ? network.action(1) : game.splitPlayer(),
+      eject: () => network ? network.action(2) : game.ejectMass()
+    });
     ui = new UIController(store, audio, game, renderer, input);
+    const match = new URLSearchParams(location.search).get('match');
+    if (match) {
+      ui.hideScreens();
+      const panel = document.getElementById('cw-net');
+      panel.hidden = false;
+      panel.classList.add('cw-net-summary');
+      import('./multiplayer.js').then(({ beginMultiplayer }) => {
+        input.reset();
+        network = beginMultiplayer(match, { store, renderer, ui, input });
+      }).catch(() => { document.getElementById('cw-net-state').textContent = 'Multiplayer konnte nicht geladen werden.'; });
+    }
 
     // Audio may only start after a user gesture. Both listeners stay active so
     // a suspended AudioContext is resumed after tab switches.
@@ -4332,7 +4417,9 @@
       last = now;
       const inGame = appEl.classList.contains('cw-game-active');
 
-      if (inGame) {
+      if (network?.rendered) {
+        network.frame(now, dt);
+      } else if (inGame) {
         game.pointerWorld = game.camera.screenToWorld(input.pointer.x, input.pointer.y);
         if (game.isRunning()) {
           game.update(dt);
@@ -4353,11 +4440,11 @@
       window.requestAnimationFrame(frame);
     });
 
-    window.addEventListener('pagehide', () => {
-      if (audio.musicTimer) {
-        window.clearInterval(audio.musicTimer);
-        audio.musicTimer = null;
-      }
+    window.addEventListener('pagehide', () => audio.stopMusic());
+    window.addEventListener('pageshow', () => audio.startMusic());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) audio.stopMusic();
+      else audio.startMusic();
     });
 
     // Test hook, only exposed with ?debug=1. Keeps production surface clean.
@@ -4424,9 +4511,11 @@
     }
   };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot, { once: true });
-  } else {
-    boot();
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
+    else boot();
   }
+  return { Game, Cell, ARENA_SIZE, FIXED_STEP, massToRadius, skinById };
 })();
+
+export const { Game, Cell, ARENA_SIZE, FIXED_STEP, massToRadius, skinById } = cellWars;

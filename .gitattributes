@@ -1,0 +1,2 @@
+# Preserve the byte-identical upstream distribution, including its formatting.
+shared/accounts/vendor/supabase-2.119.2.js -text -whitespace

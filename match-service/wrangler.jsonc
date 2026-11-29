@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "neon-arcade-cellwars",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-29",
+  "durable_objects": {
+    "bindings": [{ "name": "MATCH_ROOMS", "class_name": "MatchRoomObject" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchRoomObject"] }],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://lionking72937492.github.io"
+  }
+}

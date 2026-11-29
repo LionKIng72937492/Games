@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Ppp7kq9lORmmfYnuUBEBTIuQZVY7cNO9nNPaQldM0LU='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://tmfjoqoghivomicmbjlx.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>My Game Hub - Arcade & Games</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -608,6 +610,9 @@
       color: #5d6f8f;
     }
   </style>
+  <link rel="stylesheet" href="shared/accounts/account.css">
+  <link rel="stylesheet" href="shared/social/social.css">
+  <link rel="stylesheet" href="shared/multiplayer/multiplayer.css">
 </head>
 <body>
 
@@ -616,7 +621,39 @@
   <div class="vignette"></div>
 
   <!-- Header Section -->
-  <header>
+  <header class="hub-header">
+    <div class="account-bar" id="account-bar" aria-label="Spielerkonto">
+      <div class="account-guest" id="account-guest">
+        <button class="account-btn account-btn--quiet" type="button" data-account-action="login" disabled>Anmelden</button>
+        <button class="account-btn account-btn--primary" type="button" data-account-action="register" disabled>Registrieren</button>
+      </div>
+      <button class="account-btn account-btn--quiet lobby-trigger" id="lobby-trigger" type="button"
+        aria-controls="lobby-dialog" aria-haspopup="dialog" hidden>
+        Lobby<span class="social-badge" id="lobby-badge" hidden></span>
+      </button>
+      <button class="account-btn account-btn--quiet social-trigger" id="social-trigger" type="button"
+        aria-controls="social-dialog" aria-haspopup="dialog" hidden>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <circle cx="9" cy="7" r="3"></circle>
+          <path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 4a3 3 0 0 1 0 6m2 4a4 4 0 0 1 3 4v2"></path>
+        </svg>
+        Freunde<span class="social-badge" id="social-badge" hidden></span>
+      </button>
+      <button class="account-trigger" id="account-trigger" type="button" data-account-action="toggle"
+        aria-expanded="false" aria-controls="account-popover" hidden>
+        <img class="account-avatar" id="account-avatar" alt="" width="30" height="30">
+        <span id="account-name">Spielerprofil</span>
+        <span class="account-chevron" aria-hidden="true"></span>
+      </button>
+      <div class="account-popover" id="account-popover" hidden>
+        <p class="account-popover-title" id="account-popover-title">Spielerprofil</p>
+        <button type="button" data-account-action="profile" id="account-profile-action">Profil bearbeiten</button>
+        <button type="button" data-account-action="logout">Abmelden</button>
+      </div>
+      <p class="account-notice" id="account-notice" role="status" aria-atomic="true"></p>
+      <p class="account-notice social-notice" id="social-notice" role="status" aria-atomic="true"></p>
+    </div>
     <h1 class="hub-title">MY GAME HUB</h1>
     <div class="hub-subtitle">ARCADE & GAMES ZENTRALE</div>
   </header>
@@ -1067,6 +1104,133 @@
   <footer>
     MY GAME HUB • HTML5 ARCADE COLLECTION • LOCAL & OFFLINE PLAYABLE
   </footer>
+  <dialog class="account-dialog" id="account-dialog" aria-labelledby="account-title" aria-describedby="account-description">
+    <div class="account-panel">
+      <button class="account-close" type="button" data-account-action="close" aria-label="Schliessen">×</button>
+      <h2 id="account-title"></h2>
+      <p class="account-description" id="account-description"></p>
+      <form class="account-form" id="account-form" method="dialog" novalidate>
+        <label class="account-field" data-account-field="email" hidden>
+          E-Mail-Adresse
+          <input name="email" type="email" autocomplete="email" maxlength="254" required>
+        </label>
+        <label class="account-field" data-account-field="password" hidden>
+          <span id="account-password-label">Passwort</span>
+          <input name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <label class="account-field" data-account-field="confirmation" hidden>
+          Passwort bestätigen
+          <input name="confirmation" type="password" autocomplete="new-password" required>
+        </label>
+        <label class="account-field" data-account-field="username" hidden>
+          Benutzername
+          <input name="username" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+            maxlength="20" aria-describedby="account-name-hint" required>
+          <span id="account-name-hint">3–20 Zeichen mit A–Z, 0–9 oder Unterstrich.</span>
+        </label>
+        <fieldset class="account-avatars" data-account-field="avatar" hidden>
+          <legend>Gaming-Avatar</legend>
+          <div class="account-avatar-grid" id="account-avatar-grid"></div>
+        </fieldset>
+        <p class="account-feedback" id="account-feedback" role="status" aria-atomic="true"></p>
+        <button class="account-btn account-btn--primary account-submit" id="account-submit" type="submit">
+          <span class="account-spinner" aria-hidden="true" hidden></span>
+          <span id="account-submit-label"></span>
+        </button>
+      </form>
+      <div class="account-links" id="account-links"></div>
+    </div>
+  </dialog>
+  <dialog class="account-dialog lobby-dialog" id="lobby-dialog" aria-labelledby="lobby-title">
+    <div class="social-panel">
+      <div class="social-heading">
+        <h2 id="lobby-title">Multiplayer-Lobby</h2>
+        <button class="account-close" type="button" id="lobby-close" aria-label="Lobby-Panel schliessen">×</button>
+      </div>
+      <nav class="lobby-tabs" aria-label="Multiplayer">
+        <button type="button" data-lobby-view="room" aria-pressed="true">Lobby</button>
+        <button type="button" data-lobby-view="invites" aria-pressed="false">Einladungen</button>
+        <button type="button" data-lobby-view="privacy" aria-pressed="false">Privatsphäre</button>
+      </nav>
+      <div class="social-state">
+        <span class="account-spinner" id="lobby-spinner" aria-hidden="true" hidden></span>
+        <p id="lobby-feedback" role="status" aria-atomic="true"></p>
+      </div>
+      <div id="lobby-content" class="lobby-content"></div>
+    </div>
+  </dialog>
+  <dialog class="account-dialog social-dialog" id="social-dialog" aria-labelledby="social-title">
+    <div class="social-panel">
+      <div class="social-heading">
+        <div>
+          <h2 id="social-title">Freunde</h2>
+          <p id="social-friend-count" class="social-muted"></p>
+        </div>
+        <button class="account-close" type="button" id="social-close" aria-label="Freunde-Panel schliessen">×</button>
+      </div>
+      <div class="social-tabs" role="tablist" aria-label="Freunde-Panel">
+        <button type="button" role="tab" id="social-friends-tab" aria-controls="social-friends"
+          aria-selected="true" data-social-tab="friends">Freunde</button>
+        <button type="button" role="tab" id="social-requests-tab" aria-controls="social-requests"
+          aria-selected="false" data-social-tab="requests" tabindex="-1">
+          Anfragen<span id="social-inbox-count" aria-hidden="true" hidden></span>
+        </button>
+        <button type="button" role="tab" id="social-search-tab" aria-controls="social-search"
+          aria-selected="false" data-social-tab="search" tabindex="-1">Hinzufügen</button>
+        <button type="button" role="tab" id="social-privacy-tab" aria-controls="social-privacy"
+          aria-selected="false" data-social-tab="privacy" tabindex="-1">Privatsphäre</button>
+      </div>
+      <div class="social-state">
+        <span class="account-spinner" id="social-spinner" aria-hidden="true" hidden></span>
+        <p id="social-feedback" role="status" aria-atomic="true"></p>
+        <button class="social-inline" type="button" id="social-retry" hidden>Erneut laden</button>
+      </div>
+      <div role="tabpanel" id="social-friends" aria-labelledby="social-friends-tab" tabindex="0">
+        <div id="social-friend-list"></div>
+      </div>
+      <div role="tabpanel" id="social-requests" aria-labelledby="social-requests-tab" tabindex="0" hidden>
+        <div id="social-request-list"></div>
+      </div>
+      <div role="tabpanel" id="social-search" aria-labelledby="social-search-tab" hidden>
+        <form class="social-form" id="social-search-form" method="dialog">
+          <label class="account-field">
+            Exakter Benutzername
+            <input name="username" type="text" maxlength="20" autocomplete="off" autocapitalize="off"
+              spellcheck="false" required>
+          </label>
+          <button class="account-btn account-btn--primary" type="submit">Suchen</button>
+        </form>
+        <p class="social-muted">Du findest Spieler, die ihre Auffindbarkeit aktiviert haben.</p>
+        <div id="social-result"></div>
+      </div>
+      <div role="tabpanel" id="social-privacy" aria-labelledby="social-privacy-tab" hidden>
+        <form class="social-privacy" id="social-privacy-form" method="dialog">
+          <label class="social-checkbox">
+            <input type="checkbox" name="discoverable">
+            <span><strong>Über Benutzernamen auffindbar</strong>
+              <small>Erlaubt Anfragen von Spielern, die deinen genauen Namen kennen.</small></span>
+          </label>
+          <label class="account-field">
+            Online-Status
+            <select name="visibility">
+              <option value="private">Privat</option>
+              <option value="online">Online anzeigen</option>
+              <option value="invisible">Unsichtbar</option>
+            </select>
+          </label>
+          <label class="social-checkbox">
+            <input type="checkbox" name="share_game">
+            <span><strong>Aktuelles Spiel teilen</strong>
+              <small>Nur bestätigte Freunde sehen die Spielaktivität bei sichtbarem Online-Status.</small></span>
+          </label>
+          <button class="account-btn account-btn--primary" type="submit">Privatsphäre speichern</button>
+        </form>
+        <div id="social-block-list"></div>
+      </div>
+    </div>
+  </dialog>
+  <script defer src="shared/accounts/vendor/supabase-2.119.2.js"></script>
+  <script type="module" src="shared/accounts/main.js"></script>
   <script type="module" src="terra-ascend/src/hub-card.js"></script>
 
   <script>

@@ -1,0 +1,7 @@
+{
+  "name": "neon-arcade-match-service",
+  "private": true,
+  "type": "module",
+  "scripts": { "local": "node local.mjs" },
+  "dependencies": { "ws": "8.23.1" }
+}

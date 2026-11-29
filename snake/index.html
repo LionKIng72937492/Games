@@ -87,7 +87,11 @@
 
     let snake, dir, nextDir, food, score, best, tickMs, growth, running, paused, dead, tickTimer;
 
-    best = Number(localStorage.getItem(KEY)) || 0;
+    best = 0;
+    try {
+      const stored = Number(localStorage.getItem(KEY));
+      if (Number.isFinite(stored) && stored > 0) best = stored;
+    } catch { /* Play with an in-memory high score when storage is unavailable. */ }
     bestEl.textContent = best;
 
     // --- Game-Logik ---
@@ -119,11 +123,15 @@
       return f;
     }
 
-    function gameOver() {
+    function gameOver(won = false) {
       running = false; dead = true;
       clearInterval(tickTimer);
-      if (score > best) { best = score; localStorage.setItem(KEY, String(best)); bestEl.textContent = best; }
-      ovTitle.textContent = 'GAME OVER';
+      if (score > best) {
+        best = score;
+        try { localStorage.setItem(KEY, String(best)); } catch { /* Keep the in-memory high score. */ }
+        bestEl.textContent = best;
+      }
+      ovTitle.textContent = won ? 'ARENA GEFÜLLT' : 'GAME OVER';
       ovText.innerHTML = `Score: <b>${score}</b> · Best: <b>${best}</b><br>Drücke Start für einen neuen Lauf.`;
       btnStart.textContent = 'NOCHMAL';
       overlay.classList.remove('hidden');
@@ -138,7 +146,11 @@
       if (head.x === food.x && head.y === food.y) {
         score += 10; scoreEl.textContent = score;
         growth += 1; tickMs = Math.max(60, tickMs - 3);
-        speedEl.textContent = '×' + Math.round((130 / tickMs) * 10) / 10;
+        speedEl.textContent = (Math.round((130 / tickMs) * 10) / 10) + '×';
+        if (snake.length === COLS * ROWS) {
+          food = null;
+          return gameOver(true);
+        }
         food = spawnFood();
         setTicker();
       }
@@ -162,13 +174,15 @@
       }
 
       // Food (pulsing orb)
-      const pulse = 2 + Math.sin(performance.now() / 160) * 1.5;
-      ctx.shadowColor = '#ff007f'; ctx.shadowBlur = 16;
-      ctx.fillStyle = '#ff007f';
-      ctx.beginPath();
-      ctx.arc(food.x * GRID + GRID / 2, food.y * GRID + GRID / 2, GRID / 2 - 4 + pulse * 0.4, 0, TAU);
-      ctx.fill();
-      ctx.shadowBlur = 0;
+      if (food) {
+        const pulse = 2 + Math.sin(performance.now() / 160) * 1.5;
+        ctx.shadowColor = '#ff007f'; ctx.shadowBlur = 16;
+        ctx.fillStyle = '#ff007f';
+        ctx.beginPath();
+        ctx.arc(food.x * GRID + GRID / 2, food.y * GRID + GRID / 2, GRID / 2 - 4 + pulse * 0.4, 0, TAU);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
 
       // Snake
       snake.forEach((s, i) => {
@@ -242,5 +256,6 @@
     requestAnimationFrame(loop);
   })();
   </script>
+  <script type="module" src="../shared/social/game-presence.js"></script>
 </body>
 </html>

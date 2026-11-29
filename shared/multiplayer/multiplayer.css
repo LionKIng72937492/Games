@@ -1,0 +1,110 @@
+.account-bar .lobby-trigger { flex: none; }
+
+.lobby-dialog {
+  inset: 0 0 0 auto;
+  width: min(520px, 100%);
+  height: 100%;
+  max-height: 100%;
+  max-height: 100dvh;
+  margin: 0;
+  border-width: 0 0 0 1px;
+  border-radius: 16px 0 0 16px;
+  background: radial-gradient(ellipse at top right, #2a2050, transparent 62%), #100d25;
+}
+
+.lobby-dialog[open] { animation: social-slide 200ms ease-out; }
+.lobby-dialog :focus-visible { outline: 2px solid var(--account-cyan); outline-offset: 3px; }
+.lobby-content { display: grid; gap: 16px; }
+
+.lobby-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 13px;
+  gap: 4px;
+  border-bottom: 1px solid #464064;
+}
+
+.lobby-tabs button {
+  min-height: 44px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--account-muted);
+  font-weight: 700;
+}
+
+.lobby-tabs button:hover,
+.lobby-tabs button[aria-pressed="true"] { color: var(--account-cyan); background: #00f0ff0c; }
+.lobby-tabs button[aria-pressed="true"] { border-bottom-color: var(--account-cyan); }
+
+.lobby-section {
+  display: grid;
+  gap: 10px;
+  padding: clamp(11px, 3vw, 16px);
+  border: 1px solid #3e426a;
+  border-radius: 12px;
+  background: #100f26;
+}
+
+.lobby-section h3 { font: 700 1rem/1.35 'Orbitron', system-ui, sans-serif; }
+.lobby-status { color: var(--account-cyan); font-size: .98rem; }
+
+.lobby-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.lobby-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+
+.lobby-form label { flex: 1 1 110px; min-width: 0; }
+.lobby-form select {
+  width: 100%;
+  min-height: 44px;
+  background: #0a0b1c;
+  color: var(--account-text);
+  border: 1px solid var(--account-line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  color-scheme: dark;
+  user-select: text;
+}
+
+.lobby-dialog .account-btn { padding-inline: 9px; }
+.lobby-dialog .account-btn--quiet { color: #d5e0ff; }
+.lobby-content .account-btn:disabled { cursor: default; }
+
+.arcade-game-invites {
+  position: fixed;
+  z-index: 30;
+  top: max(74px, calc(env(safe-area-inset-top) + 49px));
+  right: max(8px, env(safe-area-inset-right));
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1px solid #b5a0ff;
+  border-radius: 8px;
+  color: #f2edff;
+  background: #211946;
+  box-shadow: 0 1px 10px #0b071490;
+  font: 700 .85rem/1.15 system-ui, sans-serif;
+  text-decoration: none;
+}
+
+.arcade-game-invites[hidden] { display: none; }
+.arcade-game-invites:hover,
+.arcade-game-invites:focus-visible { outline: 2px solid #70ecff; outline-offset: 2px; }
+
+@media (max-width: 480px) {
+  .lobby-dialog { border: 0; border-radius: 0; }
+  .account-bar .lobby-trigger { padding-inline: 8px; }
+  .lobby-section h3 { font-size: .93rem; }
+}

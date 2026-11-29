@@ -4,11 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#05070e">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://tmfjoqoghivomicmbjlx.supabase.co ws://127.0.0.1:8790 wss://*.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>CELL WARS — Deluxe Browser Edition</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="multiplayer.css">
 </head>
 <body>
   <div id="cw-app" class="cw-app">
@@ -72,8 +75,11 @@
 
             <nav class="cw-menu-actions" aria-label="Hauptmenü">
               <button type="button" id="cw-btn-play" class="cw-btn cw-btn-primary">
-                <span class="cw-btn-index">01</span><span class="cw-btn-text">BATTLE BOTS</span><span class="cw-btn-arrow">→</span>
+                <span class="cw-btn-index">01</span><span class="cw-btn-text">SINGLEPLAYER</span><span class="cw-btn-arrow">→</span>
               </button>
+              <a href="../?multiplayer=room" class="cw-btn cw-btn-secondary">
+                <span class="cw-btn-text">MULTIPLAYER</span>
+              </a>
               <button type="button" id="cw-btn-collection" class="cw-btn cw-btn-secondary">
                 <span class="cw-btn-index">02</span><span class="cw-btn-text">COLLECTION</span><span class="cw-btn-arrow">→</span>
               </button>
@@ -111,7 +117,7 @@
           </aside>
         </div>
         <footer class="cw-menu-foot">
-          <span>LOKALE KI-BOTS · KEIN ONLINE-MULTIPLAYER</span>
+          <span>LOKALE KI-BOTS · PRIVATE ONLINE-LOBBYS</span>
           <span>FORTSCHRITT WIRD LOKAL GESPEICHERT</span>
         </footer>
       </section>
@@ -277,10 +283,19 @@
       </section>
     </main>
 
+    <aside class="cw-net" id="cw-net" aria-label="Multiplayer" hidden>
+      <p id="cw-net-state" role="status">Verbindung wird hergestellt …</p>
+      <ol id="cw-net-results" aria-label="Match-Ergebnisse"></ol>
+      <div class="cw-net-actions">
+        <a href="../?multiplayer=room" id="cw-net-back">Zur Lobby</a>
+        <button type="button" id="cw-net-leave" hidden>Partie verlassen</button>
+      </div>
+    </aside>
     <div id="cw-toast" class="cw-toast" role="status" aria-live="polite"></div>
     <noscript><div class="cw-noscript">CELL WARS benötigt JavaScript.</div></noscript>
   </div>
 
-  <script src="game.js" defer></script>
+  <script type="module" src="game.js"></script>
+  <script type="module" src="../shared/social/game-presence.js"></script>
 </body>
 </html>
