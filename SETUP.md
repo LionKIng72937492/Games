@@ -283,7 +283,7 @@ endet die Serverpartie. Die Lobby lässt sich nach dem geplanten Ende
 erneut verwenden oder vorher vom Host schliessen.
 
 Die lokale Vorschau verwendet `ws://127.0.0.1:8790` nur auf Loopback.
-Für zwei physische Geräte ist der spätere WSS-Endpunkt die geeignete
+Für zwei physische Geräte ist der produktive WSS-Endpunkt die geeignete
 Testumgebung. So müssen keine Auth-Tokens über unverschlüsselte
 Verbindungen im LAN gesendet werden.
 
@@ -337,32 +337,23 @@ Verbindungen im LAN gesendet werden.
    im vorgesehenen Supabase-Projekt ein, falls sie noch fehlt.
    E-Mail-Bestätigung, Data API und die vorhandenen Redirects bleiben
    wie in Abschnitt 2. Supabase Realtime ist für Phase 4 entbehrlich.
-2. Richte auf **Cloudflare Workers Free** einen Worker mit dem
-   SQLite Durable Object aus
-   [match-service/wrangler.jsonc](match-service/wrangler.jsonc) ein.
-   Die Projekt-URL und der Publishable Key werden mit der Website geteilt.
-   Ein Service-Role-Key ist für den Matchdienst nicht nötig.
-   Ein lokaler Wrangler-Build lässt sich mit `deploy --dry-run` prüfen.
-3. Erst wenn du den Worker veröffentlichen willst, verwende im Projektordner
-   nach deiner Wrangler-Anmeldung folgendes Kommando.
-
-   ```powershell
-   npx wrangler@4.169.1 deploy --config match-service/wrangler.jsonc
-   ```
-
-   Trage den WSS-Ursprung des Workers in
-   [shared/cellwars/config.js](shared/cellwars/config.js) ein. Die Variante
-   unter `workers.dev` ist bereits in der Cell-Wars-CSP erlaubt.
-   Bei einer eigenen Domain ergänze gezielt deinen WSS-Ursprung in
-   `cell-wars/index.html`. Lass im Worker nur die vorgesehenen
-   Website-Ursprünge in `ALLOWED_ORIGINS` zu.
+2. GitHub Pages verwendet nach Veröffentlichung des Website-Commits automatisch
+   `wss://neon-arcade-cellwars.asllankelmendi97.workers.dev/match/<Match-ID>`.
+   Der Ursprung ist in [shared/cellwars/config.js](shared/cellwars/config.js)
+   und in der Cell-Wars-CSP eingetragen. `127.0.0.1` und `localhost`
+   verwenden weiter den lokalen Matchdienst auf Port 8790.
+3. Prüfe im Cloudflare-Dashboard, dass für den Worker der öffentliche
+   `workers.dev`-Zugriff aktiviert ist. `ALLOWED_ORIGINS` muss
+   `https://lionking72937492.github.io` enthalten. Der Worker akzeptiert
+   WebSocket-Upgrades für `/match/<Match-ID>` mit gültiger Supabase-Sitzung
+   und autorisierter Mitgliedschaft. Ein gewöhnlicher Aufruf von `/` kann
+   daher auch bei einem erreichbaren Worker HTTP 404 liefern.
 4. Teste nach eigener Freigabe mit zwei Konten und zwei Geräten die
    Einladungen, denselben Spielstand, den Wechsel zwischen WLAN und
    Mobilnetz, Revanche, Touch und die Rückkehr zur Lobby. Prüfe die
    Workers-Free-Auslastung. Ein Tarifwechsel ist dafür nicht vorgesehen.
 5. Vergleiche `git status` und `git log --oneline -5` mit dem getesteten
-   Stand. Sichere etwaige WSS-Konfigurationsänderungen in einem eigenen
-   Commit. Erst nach ausdrücklicher Freigabe veröffentlichst du den
+   Stand. Erst nach ausdrücklicher Freigabe veröffentlichst du den
    geprüften Stand über die für Pages konfigurierte Branch. Die
    ursprüngliche Projektadresse bleibt `/Games/`.
 

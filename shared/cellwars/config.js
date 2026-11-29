@@ -1,5 +1,4 @@
-// Set this to the deployed WSS origin before publishing online play.
-export const PUBLIC_MATCH_ORIGIN = '';
+export const PUBLIC_MATCH_ORIGIN = 'wss://neon-arcade-cellwars.asllankelmendi97.workers.dev';
 
 export function matchOrigin(page = window.location) {
   if (page.hostname === '127.0.0.1' || page.hostname === 'localhost') return 'ws://127.0.0.1:8790';

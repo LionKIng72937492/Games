@@ -56,6 +56,19 @@
 
 ## Tests und Grenzen
 
+Der bereitgestellte Worker ist als produktiver Ursprung für GitHub Pages
+eingetragen. Der Client baut die WSS-Route
+`wss://neon-arcade-cellwars.asllankelmendi97.workers.dev/match/<Match-ID>`
+auf. Die Cell-Wars-CSP erlaubt gezielt diesen Ursprung. Lokale Vorschauen
+auf `127.0.0.1` und `localhost` verwenden weiterhin
+`ws://127.0.0.1:8790`.
+
+Die produktive Route hat einen Handshake mit GitHub-Pages-Ursprung und
+ungültigem Token mit HTTP 403 abgewiesen. Ohne Token und mit fremdem
+Ursprung kam jeweils HTTP 404. Die veröffentlichte Cell-Wars-Seite war
+unter `/Games/cell-wars/` erreichbar. Der produktive Zwei-Konten-Test
+mit einem gültigen Match und der aktualisierten Website steht aus.
+
 Die vollständige lokale Suite bestand alle 22 Tests. Im letzten Lauf
 benötigten 600 Simulationsschritte mit acht konfigurierten Spielern und
 20 Bots rund 43 ms im lokalen Node-Prozess. Die Chromium-Messung im
